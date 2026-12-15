@@ -27,6 +27,7 @@
     "harness": "vite --host --open=false",
     "measure": "tsx scripts/measure.ts",
     "server": "tsx src/server/main.ts serve",
-    "pair": "tsx src/server/main.ts pair"
+    "pair": "tsx src/server/main.ts pair",
+    "start": "vite build && tsx src/server/main.ts serve"
   }
 }

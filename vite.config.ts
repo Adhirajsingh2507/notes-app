@@ -8,7 +8,7 @@ export default defineConfig({
     target: "es2022",
     outDir: "../../dist",
     emptyOutDir: true,
-    rollupOptions: { input: { harness: resolve(__dirname, "src/web/harness.html"), ink: resolve(__dirname, "src/web/ink.html"), topic: resolve(__dirname, "src/web/topic.html"), attach: resolve(__dirname, "src/web/attach.html") } },
+    rollupOptions: { input: { index: resolve(__dirname, "src/web/index.html"), harness: resolve(__dirname, "src/web/harness.html") } },
   },
   server: { host: true },
 });

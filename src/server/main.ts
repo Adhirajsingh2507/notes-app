@@ -1,6 +1,6 @@
 // npm run server              start the sync server on the LAN (default port 8787, data in ./data)
 // npm run pair -- tablet      create a token for a device ("tablet" or "laptop") and print it
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app";
@@ -22,9 +22,10 @@ if (cmd === "pair") {
 } else if (cmd === "serve") {
   const port = Number(process.env.PORT ?? 8787);
   // 0.0.0.0 so the tablet can reach it over Wi-Fi. Every route still needs a device token.
-  createApp({ db, dir }).listen(port, "0.0.0.0", () => {
+  const webDir = process.env.WEB_DIR ?? (existsSync("dist/index.html") ? "dist" : undefined);
+  createApp({ db, dir, webDir }).listen(port, "0.0.0.0", () => {
     const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i!.address);
-    console.log(`sync server on port ${port}, data in ${dir}`);
+    console.log(`sync server on port ${port}, data in ${dir}${webDir ? `, web app from ${webDir}` : " (no web app: run npm run build first)"}`);
     for (const ip of ips) console.log(`  http://${ip}:${port}`);
   });
 } else {

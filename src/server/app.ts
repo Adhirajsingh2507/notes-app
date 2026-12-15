@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { join } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { fromB64 } from "../core/b64";
 import { assertCanWrite, OwnershipError } from "../core/ownership";
 import type { Entity, Owner } from "../core/types";
@@ -16,9 +16,10 @@ const HASH = /^[0-9a-f]{64}$/;
 
 /**
  * The whole sync API. Every route except the CORS preflight needs a device token, and the token decides the role.
+ * With `webDir` it also serves the built web app (no token needed, it holds no data).
  * `dir` holds `att/` (finished files, named by hash) and `partial/` (uploads in progress).
  */
-export function createApp({ db, dir }: { db: ServerDb; dir: string }): Server {
+export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webDir?: string }): Server {
   const attDir = join(dir, "att");
   const partialDir = join(dir, "partial");
   mkdirSync(attDir, { recursive: true });
@@ -38,6 +39,7 @@ export function createApp({ db, dir }: { db: ServerDb; dir: string }): Server {
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "OPTIONS") return send(res, 204, undefined);
+    if (webDir && req.method === "GET" && !API.has(new URL(req.url ?? "/", "http://x").pathname.split("/")[1])) return serveStatic(res, webDir, req.url ?? "/");
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
     const role = token ? db.roleForToken(token) : undefined;
     if (!role) throw new HttpError(401, "unauthorized");
@@ -135,6 +137,25 @@ export function createApp({ db, dir }: { db: ServerDb; dir: string }): Server {
     const seq = db.addAttachment({ hash, kind, name, size: total });
     send(res, 200, { received, complete: true, seq });
   }
+}
+
+const API = new Set(["changes", "att", "topic", "ink", "text", "overlay", "attref"]);
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
+  ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".map": "application/json",
+};
+
+function serveStatic(res: ServerResponse, webDir: string, rawUrl: string) {
+  let p: string;
+  try { p = decodeURIComponent(new URL(rawUrl, "http://x").pathname); } catch { throw new HttpError(400, "bad path"); }
+  if (p.endsWith("/")) p += "index.html";
+  const root = resolve(webDir);
+  const file = resolve(root, "." + p);
+  if (p.includes("\0") || !file.startsWith(root + sep)) throw new HttpError(404, "not found"); // never leave the web folder
+  if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "not found");
+  cors(res);
+  res.writeHead(200, { "Content-Type": MIME[extname(file)] ?? "application/octet-stream", "Content-Length": statSync(file).size });
+  createReadStream(file).pipe(res);
 }
 
 function hashFile(path: string): Promise<string> {
