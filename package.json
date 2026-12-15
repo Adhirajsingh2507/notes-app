@@ -25,6 +25,8 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "harness": "vite --host --open=false",
-    "measure": "tsx scripts/measure.ts"
+    "measure": "tsx scripts/measure.ts",
+    "server": "tsx src/server/main.ts serve",
+    "pair": "tsx src/server/main.ts pair"
   }
 }
