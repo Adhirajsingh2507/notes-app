@@ -1,13 +1,19 @@
 import { openDB, type IDBPDatabase } from "idb";
-import { newId, type InkPageRec, type Topic } from "../core/types";
+import { assertCanWrite } from "../core/ownership";
+import { newId, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
 
 /** `dirty` = 1 means changed locally and not yet pushed. Sync (phase 5) clears it. */
 export type StoredTopic = Topic & { dirty: 0 | 1 };
 export type StoredInkPage = InkPageRec & { dirty: 0 | 1 };
+export type StoredTextBlock = TextBlock & { dirty: 0 | 1 };
+
+const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
+/** Same id on every device, so two devices creating a topic's blocks never make duplicates. */
+export const textBlockId = (topicId: string, owner: Owner) => `${topicId}:${owner}`;
 
 export type ClientStore = Awaited<ReturnType<typeof openClientStore>>;
 
-export async function openClientStore(opts: { name?: string; now?: () => number } = {}) {
+export async function openClientStore(opts: { name?: string; now?: () => number; role?: Owner } = {}) {
   const now = opts.now ?? Date.now;
   const db: IDBPDatabase = await openDB(opts.name ?? "notes", 1, {
     upgrade(d) {
@@ -65,6 +71,29 @@ export async function openClientStore(opts: { name?: string; now?: () => number 
       await tx.done;
       return rec;
     },
+    /** Creates the laptop and tablet block if missing. Placeholders are version 0 and clean, so they are never pushed. */
+    async ensureTextBlocks(topicId: string): Promise<void> {
+      const tx = db.transaction("textBlocks", "readwrite");
+      for (const owner of ["laptop", "tablet"] as const) {
+        const id = textBlockId(topicId, owner);
+        if (!(await tx.store.get(id))) {
+          const b: StoredTextBlock = { id, topicId, owner, content: EMPTY_DOC, version: 0, updatedAt: now(), dirty: 0 };
+          await tx.store.put(b);
+        }
+      }
+      await tx.done;
+    },
+    getTextBlock: (topicId: string, owner: Owner): Promise<StoredTextBlock | undefined> => db.get("textBlocks", textBlockId(topicId, owner)),
+    listTextBlocks: (topicId: string): Promise<StoredTextBlock[]> => db.getAllFromIndex("textBlocks", "byTopic", topicId),
+    async putTextBlock(topicId: string, owner: Owner, content: unknown): Promise<StoredTextBlock> {
+      if (opts.role) assertCanWrite(opts.role, { kind: "text_block", owner });
+      const id = textBlockId(topicId, owner);
+      const prev: StoredTextBlock | undefined = await db.get("textBlocks", id);
+      const b: StoredTextBlock = { id, topicId, owner, content, version: (prev?.version ?? 0) + 1, updatedAt: now(), dirty: 1 };
+      await db.put("textBlocks", b);
+      return b;
+    },
+
     getInkPage: (id: string): Promise<StoredInkPage | undefined> => db.get("inkPages", id),
     async listInkPages(topicId: string): Promise<StoredInkPage[]> {
       const all: StoredInkPage[] = await db.getAllFromIndex("inkPages", "byTopic", topicId);
