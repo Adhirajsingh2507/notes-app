@@ -1,11 +1,15 @@
 import { openDB, type IDBPDatabase } from "idb";
+import { sha256Hex } from "../core/hash";
 import { assertCanWrite } from "../core/ownership";
-import { newId, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
+import { newId, type AttachmentMeta, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
 
 /** `dirty` = 1 means changed locally and not yet pushed. Sync (phase 5) clears it. */
 export type StoredTopic = Topic & { dirty: 0 | 1 };
 export type StoredInkPage = InkPageRec & { dirty: 0 | 1 };
 export type StoredTextBlock = TextBlock & { dirty: 0 | 1 };
+
+export type StoredAttachment = AttachmentMeta & { dirty: 0 | 1 };
+export type StoredOverlay = { id: string; attachmentHash: string; pageNo: number; strokes: Uint8Array; version: number; updatedAt: number; dirty: 0 | 1 };
 
 const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 /** Same id on every device, so two devices creating a topic's blocks never make duplicates. */
@@ -15,13 +19,21 @@ export type ClientStore = Awaited<ReturnType<typeof openClientStore>>;
 
 export async function openClientStore(opts: { name?: string; now?: () => number; role?: Owner } = {}) {
   const now = opts.now ?? Date.now;
-  const db: IDBPDatabase = await openDB(opts.name ?? "notes", 1, {
-    upgrade(d) {
-      d.createObjectStore("topics", { keyPath: "id" });
-      d.createObjectStore("inkPages", { keyPath: "id" }).createIndex("byTopic", "topicId");
-      d.createObjectStore("textBlocks", { keyPath: "id" }).createIndex("byTopic", "topicId");
-      d.createObjectStore("attachments", { keyPath: "hash" });
-      d.createObjectStore("meta");
+  const db: IDBPDatabase = await openDB(opts.name ?? "notes", 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) {
+        d.createObjectStore("topics", { keyPath: "id" });
+        d.createObjectStore("inkPages", { keyPath: "id" }).createIndex("byTopic", "topicId");
+        d.createObjectStore("textBlocks", { keyPath: "id" }).createIndex("byTopic", "topicId");
+        d.createObjectStore("attachments", { keyPath: "hash" });
+        d.createObjectStore("meta");
+      }
+      if (oldVersion < 2) {
+        // file bytes live apart from the metadata, so listing attachments never loads the files
+        d.createObjectStore("attachmentData");
+        d.createObjectStore("attachmentRefs", { keyPath: "id" }).createIndex("byTopic", "topicId");
+        d.createObjectStore("pdfOverlays", { keyPath: "id" });
+      }
     },
   });
 
@@ -93,6 +105,42 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
       await db.put("textBlocks", b);
       return b;
     },
+
+    /** Same bytes give the same hash, so a duplicate file is stored once. */
+    async putAttachment(a: { kind: AttachmentMeta["kind"]; name: string; bytes: Uint8Array }): Promise<StoredAttachment> {
+      const hash = await sha256Hex(a.bytes);
+      const have: StoredAttachment | undefined = await db.get("attachments", hash);
+      if (have) return have;
+      const meta: StoredAttachment = { hash, kind: a.kind, name: a.name, size: a.bytes.length, dirty: 1 };
+      const tx = db.transaction(["attachments", "attachmentData"], "readwrite");
+      await tx.objectStore("attachments").put(meta);
+      await tx.objectStore("attachmentData").put(a.bytes, hash);
+      await tx.done;
+      return meta;
+    },
+    async getAttachment(hash: string): Promise<(StoredAttachment & { bytes: Uint8Array }) | undefined> {
+      const meta: StoredAttachment | undefined = await db.get("attachments", hash);
+      const bytes: Uint8Array | undefined = await db.get("attachmentData", hash);
+      return meta && bytes ? { ...meta, bytes } : undefined;
+    },
+    listAttachments: (): Promise<StoredAttachment[]> => db.getAll("attachments"),
+    async linkAttachment(topicId: string, hash: string): Promise<void> {
+      const id = `${topicId}:${hash}`;
+      if (!(await db.get("attachmentRefs", id))) await db.put("attachmentRefs", { id, topicId, hash, dirty: 1 });
+    },
+    async listTopicAttachments(topicId: string): Promise<StoredAttachment[]> {
+      const refs: { hash: string }[] = await db.getAllFromIndex("attachmentRefs", "byTopic", topicId);
+      const metas = await Promise.all(refs.map((r) => db.get("attachments", r.hash)));
+      return metas.filter(Boolean);
+    },
+    async putOverlay(attachmentHash: string, pageNo: number, strokes: Uint8Array): Promise<StoredOverlay> {
+      const id = `${attachmentHash}:${pageNo}`;
+      const prev: StoredOverlay | undefined = await db.get("pdfOverlays", id);
+      const o: StoredOverlay = { id, attachmentHash, pageNo, strokes, version: (prev?.version ?? 0) + 1, updatedAt: now(), dirty: 1 };
+      await db.put("pdfOverlays", o);
+      return o;
+    },
+    getOverlay: (attachmentHash: string, pageNo: number): Promise<StoredOverlay | undefined> => db.get("pdfOverlays", `${attachmentHash}:${pageNo}`),
 
     getInkPage: (id: string): Promise<StoredInkPage | undefined> => db.get("inkPages", id),
     async listInkPages(topicId: string): Promise<StoredInkPage[]> {

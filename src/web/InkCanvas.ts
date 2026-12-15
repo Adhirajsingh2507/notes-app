@@ -21,6 +21,8 @@ export class InkCanvas {
   private ctx = this.canvas.getContext("2d", { desynchronized: true })!;
   private done = document.createElement("canvas");
   private dctx = this.done.getContext("2d")!;
+  private pageH = PAGE_H;
+  private bg: CanvasImageSource | null = null;
   private scale = 1;
   private ox = 0;
   private oy = 0;
@@ -42,6 +44,9 @@ export class InkCanvas {
 
   setEditor(e: InkEditor) { this.editor = e; this.redrawDone(); this.schedule(); }
 
+  /** For PDF pages: the page height in page units and the rendered page to draw under the ink. */
+  setPage(o: { h: number; background: CanvasImageSource | null }) { this.pageH = o.h; this.bg = o.background; this.resize(); }
+
   /** Call after undo, redo or loading. */
   refresh() { this.redrawDone(); this.schedule(); }
 
@@ -50,9 +55,9 @@ export class InkCanvas {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     for (const c of [this.canvas, this.done]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    this.scale = Math.min(this.canvas.width / PAGE_W, this.canvas.height / PAGE_H);
+    this.scale = Math.min(this.canvas.width / PAGE_W, this.canvas.height / this.pageH);
     this.ox = (this.canvas.width - PAGE_W * this.scale) / 2;
-    this.oy = (this.canvas.height - PAGE_H * this.scale) / 2;
+    this.oy = (this.canvas.height - this.pageH * this.scale) / 2;
     this.redrawDone();
     this.schedule();
   }
@@ -78,7 +83,8 @@ export class InkCanvas {
     c.fillStyle = "#e5e5e5";
     c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     c.fillStyle = "#fff";
-    c.fillRect(this.ox, this.oy, PAGE_W * this.scale, PAGE_H * this.scale);
+    c.fillRect(this.ox, this.oy, PAGE_W * this.scale, this.pageH * this.scale);
+    if (this.bg) c.drawImage(this.bg, this.ox, this.oy, PAGE_W * this.scale, this.pageH * this.scale);
     c.drawImage(this.done, 0, 0);
     if (this.live?.length && this.tool === "pen") {
       c.translate(this.ox, this.oy);
