@@ -1,6 +1,7 @@
 {
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
@@ -8,6 +9,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.4",
+    "idb": "^8.0.4",
     "perfect-freehand": "^1.2.3"
   },
   "name": "notes-app",

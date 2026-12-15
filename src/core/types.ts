@@ -1,0 +1,15 @@
+export type Owner = "laptop" | "tablet";
+
+export type Topic = { id: string; title: string; updatedAt: number; deleted: boolean };
+export type InkPageRec = { id: string; topicId: string; order: number; strokes: Uint8Array; version: number; updatedAt: number };
+export type TextBlock = { id: string; topicId: string; owner: Owner; content: unknown; version: number; updatedAt: number };
+export type AttachmentMeta = { hash: string; kind: "image" | "pdf"; name: string; size: number };
+
+export type Entity = "topic" | "ink_page" | "text_block" | "attachment";
+export type Change = { seq: number; entity: Entity; entityId: string };
+
+/** Works over plain http on the LAN, where crypto.randomUUID is not available. */
+export function newId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
