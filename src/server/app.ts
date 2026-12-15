@@ -48,6 +48,7 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
     const seg = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const [kind, id, sub] = seg;
 
+    if (req.method === "GET" && kind === "hello") return send(res, 200, { epoch: db.getEpoch() });
     if (req.method === "GET" && kind === "changes") return changes(res, url);
     if (req.method === "PUT" && kind && id && isJsonKind(kind)) return putRecord(req, res, kind, id, role);
     if (kind === "att" && id) {
@@ -139,7 +140,7 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
   }
 }
 
-const API = new Set(["changes", "att", "topic", "ink", "text", "overlay", "attref"]);
+const API = new Set(["hello", "changes", "att", "topic", "ink", "text", "overlay", "attref"]);
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".map": "application/json",

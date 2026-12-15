@@ -16,10 +16,17 @@ export function openServerDb(path: string) {
     CREATE TABLE IF NOT EXISTS attachments (hash TEXT PRIMARY KEY, kind TEXT, name TEXT, size INTEGER);
     CREATE TABLE IF NOT EXISTS pdf_overlays (id TEXT PRIMARY KEY, attachment_hash TEXT, page_no INTEGER, strokes BLOB, version INTEGER, updated_at INTEGER);
     CREATE TABLE IF NOT EXISTS attachment_refs (id TEXT PRIMARY KEY, topic_id TEXT, hash TEXT);
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, role TEXT, name TEXT, created_at INTEGER);
     -- AUTOINCREMENT so a seq is never reused, even after rows are removed
     CREATE TABLE IF NOT EXISTS change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT, entity_id TEXT);
   `);
+
+  const setEpoch = () => {
+    const e = randomBytes(8).toString("hex");
+    db.prepare("INSERT OR REPLACE INTO meta VALUES (?, ?)").run("epoch", e);
+    return e;
+  };
 
   /** Runs the write and appends a change_log row in one transaction; returns the new seq. */
   function write(entity: Entity, entityId: string, fn: () => void): number {
@@ -87,6 +94,14 @@ export function openServerDb(path: string) {
       const r = one("SELECT * FROM attachments WHERE hash = ?");
       return r ? { hash: r.hash, kind: r.kind, name: r.name, size: r.size } : null;
     },
+
+    /** Identifies this copy of the data. A restore changes it, which tells devices to resend and reread everything. */
+    getEpoch(): string {
+      const r = db.prepare("SELECT value FROM meta WHERE key = ?").get("epoch") as { value: string } | undefined;
+      if (r) return r.value;
+      return setEpoch();
+    },
+    resetEpoch: () => setEpoch(),
 
     lastSeq(): number {
       const r = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'change_log'").get() as { seq: number } | undefined;

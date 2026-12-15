@@ -39,6 +39,7 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
 
   return {
     db,
+    role: opts.role,
     close: () => db.close(),
 
     async createTopic(title: string): Promise<StoredTopic> {

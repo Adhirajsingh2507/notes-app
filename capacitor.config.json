@@ -1,0 +1,8 @@
+{
+  "appId": "app.notes.tablet",
+  "appName": "Notes",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http"
+  }
+}

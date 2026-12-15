@@ -1,5 +1,6 @@
 import { fromB64, toB64 } from "../core/b64";
 import { sha256Hex } from "../core/hash";
+import { canWrite } from "../core/ownership";
 import type { ClientStore } from "./clientStore";
 
 export type SyncOpts = {
@@ -68,6 +69,12 @@ async function run(store: ClientStore, o: SyncOpts): Promise<SyncResult> {
     await tx.done;
   };
   const dirty = async (storeName: string) => ((await db.getAll(storeName)) as any[]).filter((r) => r.dirty === 1);
+
+  // a different epoch means the laptop was restored from a backup: start over (see resetForNewServer)
+  const hello = (await (await req("GET", "/hello")).json()) as { epoch: string };
+  const known: string | undefined = await db.get("meta", "epoch");
+  if (known !== undefined && known !== hello.epoch) await resetForNewServer(store);
+  if (known !== hello.epoch) await db.put("meta", hello.epoch, "epoch");
 
   let pushed = 0;
 
@@ -189,4 +196,29 @@ async function applyRemote(store: ClientStore, c: Wire): Promise<Pending | null>
       break;
   }
   return null;
+}
+
+/**
+ * The laptop now holds an older copy of the data, so what we pushed before may be gone and its change numbers
+ * restart lower than our cursor. Forget the cursor and mark everything this device may write as unsent again.
+ * Re-sending is safe: the server ignores any record it already has at the same or a newer version.
+ */
+async function resetForNewServer(store: ClientStore) {
+  const db = store.db;
+  const role = store.role;
+  await store.setCursor(0);
+  await db.put("meta", [], "pending");
+  const markDirty = async (storeName: string, keep: (r: any) => boolean = () => true) => {
+    const tx = db.transaction(storeName, "readwrite");
+    for (const r of (await tx.store.getAll()) as any[]) if (keep(r)) await tx.store.put({ ...r, dirty: 1 });
+    await tx.done;
+  };
+  await markDirty("topics");
+  await markDirty("attachmentRefs");
+  await markDirty("attachments");
+  if (role && canWrite(role, { kind: "ink_page" })) {
+    await markDirty("inkPages");
+    await markDirty("pdfOverlays");
+  }
+  if (role) await markDirty("textBlocks", (b) => b.owner === role && b.version > 0);
 }
