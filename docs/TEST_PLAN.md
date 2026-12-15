@@ -77,7 +77,9 @@ Tests are written before the code of each phase and must pass before the phase's
 |---|---|
 | P7-1 | Backup then restore gives an identical database and attachment folder |
 | P7-2 | After a restore, new changes continue with `seq` above the restored value |
-| P7-3 | Capacitor config allows cleartext HTTP only to the configured laptop host |
+| P7-2b | A restore gives the server a new epoch; a device that was ahead of the restored server re-sends its newer work and a fresh device receives everything |
+| P7-2c | An ordinary restart keeps the epoch, and an ordinary second sync resets nothing |
+| P7-3 | The Android network policy allows cleartext HTTP only to the configured laptop host(s) and rejects malformed hosts |
 | P7-4 | Debug APK builds |
 | P7-5 | **HW** APK installs and runs on the tablet |
 

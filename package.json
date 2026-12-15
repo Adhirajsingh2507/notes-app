@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
@@ -9,6 +10,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@tiptap/core": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "fflate": "^0.8.4",
@@ -28,6 +31,9 @@
     "measure": "tsx scripts/measure.ts",
     "server": "tsx src/server/main.ts serve",
     "pair": "tsx src/server/main.ts pair",
-    "start": "vite build && tsx src/server/main.ts serve"
+    "start": "vite build && tsx src/server/main.ts serve",
+    "backup": "tsx src/server/main.ts backup",
+    "restore": "tsx src/server/main.ts restore",
+    "android": "tsx scripts/android-build.ts"
   }
 }

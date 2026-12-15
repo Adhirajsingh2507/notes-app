@@ -13,3 +13,7 @@ export function assertCanWrite(role: Owner, what: Writable) {
   if (what.kind === "text_block" && what.owner !== role) throw new OwnershipError(`a ${role} cannot write the ${what.owner} text block`);
   if (what.kind === "ink_page" && role !== "tablet") throw new OwnershipError(`only the tablet writes ink pages, not the ${role}`);
 }
+
+export function canWrite(role: Owner, what: Writable): boolean {
+  try { assertCanWrite(role, what); return true; } catch { return false; }
+}
