@@ -44,7 +44,7 @@
   </style>
 </head>
 <body>
-  <header><b>Notes</b><span id="role"></span><span id="status"></span><button id="sync">Sync now</button><button id="gear">Settings</button></header>
+  <header><b>Notes</b><span id="role"></span><span id="status"></span><button id="sync">Sync now</button><button id="stats">Stats</button><button id="gear">Settings</button></header>
   <div id="wrap">
     <aside><input id="new" placeholder="New topic, press Enter" /><div id="topics"></div></aside>
     <main id="main"><p id="empty">Pick a topic or create one.</p></main>
@@ -57,6 +57,11 @@
       <p style="font-size:12px;color:#666">Run <code>npm run pair -- tablet</code> (or <code>laptop</code>) on the laptop to get a token.</p>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel">Cancel</button><button id="save" value="ok">Save</button></div>
     </form>
+  </dialog>
+  <dialog id="statsdlg">
+    <b>Storage and sync report</b>
+    <pre id="statstext" style="white-space:pre-wrap;font-size:12px;max-height:60vh;overflow:auto"></pre>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button id="statscopy">Copy</button><button id="statsclose">Close</button></div>
   </dialog>
   <script type="module" src="./app.ts"></script>
 </body>

@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
+import { appendLog, type SyncLogEntry } from "./syncLog";
 import { sha256Hex } from "../core/hash";
 import { assertCanWrite } from "../core/ownership";
 import { newId, type AttachmentMeta, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
@@ -8,7 +9,7 @@ export type StoredTopic = Topic & { dirty: 0 | 1 };
 export type StoredInkPage = InkPageRec & { dirty: 0 | 1 };
 export type StoredTextBlock = TextBlock & { dirty: 0 | 1 };
 
-export type StoredAttachment = AttachmentMeta & { dirty: 0 | 1 };
+export type StoredAttachment = AttachmentMeta & { dirty: 0 | 1; /** when this device first stored the file, for the monthly growth figure */ addedAt?: number };
 export type StoredOverlay = { id: string; attachmentHash: string; pageNo: number; strokes: Uint8Array; version: number; updatedAt: number; dirty: 0 | 1 };
 
 const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
@@ -112,7 +113,7 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
       const hash = await sha256Hex(a.bytes);
       const have: StoredAttachment | undefined = await db.get("attachments", hash);
       if (have) return have;
-      const meta: StoredAttachment = { hash, kind: a.kind, name: a.name, size: a.bytes.length, dirty: 1 };
+      const meta: StoredAttachment = { hash, kind: a.kind, name: a.name, size: a.bytes.length, dirty: 1, addedAt: now() };
       const tx = db.transaction(["attachments", "attachmentData"], "readwrite");
       await tx.objectStore("attachments").put(meta);
       await tx.objectStore("attachmentData").put(a.bytes, hash);
@@ -142,6 +143,15 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
       return o;
     },
     getOverlay: (attachmentHash: string, pageNo: number): Promise<StoredOverlay | undefined> => db.get("pdfOverlays", `${attachmentHash}:${pageNo}`),
+
+    /** Recent sync results, trimmed to the latest 200. */
+    async logSync(e: SyncLogEntry): Promise<void> {
+      const tx = db.transaction("meta", "readwrite");
+      const log: SyncLogEntry[] = (await tx.store.get("syncLog")) ?? [];
+      await tx.store.put(appendLog(log, e), "syncLog");
+      await tx.done;
+    },
+    async getSyncLog(): Promise<SyncLogEntry[]> { return (await db.get("meta", "syncLog")) ?? []; },
 
     async getCursor(): Promise<number> { return (await db.get("meta", "cursor")) ?? 0; },
     setCursor: (n: number) => db.put("meta", n, "cursor"),

@@ -88,4 +88,5 @@ Tests are written before the code of each phase and must pass before the phase's
 |---|---|
 | P8-1 | Storage stats report page count, attachment bytes and sync history correctly |
 | P8-2 | Sync log keeps only the most recent entries |
+| P8-4 | The Stats report is plain text with sizes, projections and sync health |
 | P8-3 | **HW** Two weeks of real use; real numbers replace the estimates |

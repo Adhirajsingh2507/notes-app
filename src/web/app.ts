@@ -6,6 +6,8 @@ import { getLayout, getSyncSettings, saveSyncSettings, setLayout, type Layout } 
 import { detectRole } from "./role";
 import { SyncRunner } from "./SyncRunner";
 import { syncOnce, type SyncResult } from "./sync";
+import { formatReport, storageStats } from "./stats";
+import { summarizeLog } from "./syncLog";
 import { topicSummaries } from "./topicList";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -33,7 +35,13 @@ const runner = new SyncRunner<Result>(
     const s = getSyncSettings(localStorage);
     if (!s) return { ok: false as const, reason: "not-configured" as const };
     status("Syncing...");
-    return syncOnce(store, s);
+    const t0 = Date.now();
+    const r = await syncOnce(store, s);
+    await store.logSync({
+      at: Date.now(), ok: r.ok, reason: r.ok ? undefined : r.reason, ms: Date.now() - t0,
+      pushed: r.ok ? r.pushed : 0, pulled: r.ok ? r.pulled : 0, downloaded: r.ok ? r.downloaded : 0,
+    });
+    return r;
   },
   async (r) => {
     describe(r);
@@ -50,6 +58,17 @@ setInterval(syncNow, 60_000);
 addEventListener("online", syncNow);
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && syncNow());
 $("sync").onclick = syncNow;
+
+// ---- stats: the real numbers that replace the planning estimates
+const statsDlg = $("statsdlg") as HTMLDialogElement;
+$("stats").onclick = async () => {
+  $("statstext").textContent = "Working...";
+  statsDlg.showModal();
+  const browser = await navigator.storage?.estimate?.();
+  $("statstext").textContent = formatReport(await storageStats(store), summarizeLog(await store.getSyncLog()), browser);
+};
+$("statscopy").onclick = () => void navigator.clipboard?.writeText($("statstext").textContent ?? "");
+$("statsclose").onclick = () => statsDlg.close();
 
 // ---- settings
 const dlg = $("settings") as HTMLDialogElement;
@@ -124,6 +143,7 @@ async function openTopic(id: string) {
 }
 
 addEventListener("pagehide", () => void Promise.all(mounts.map((m) => m.destroy())));
+void navigator.storage?.persist?.(); // ask the browser not to evict our data when the tablet runs low on space
 await renderTopics();
 if (!getSyncSettings(localStorage) && role === "laptop" && location.protocol.startsWith("http")) $("gear").click();
 syncNow();
