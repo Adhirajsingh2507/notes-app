@@ -78,6 +78,7 @@ export function encodePage(page: Page, opts: { tolerance?: number } = {}): Uint8
 }
 
 export function decodePage(bytes: Uint8Array): Page {
+  if (bytes.length === 0) return { strokes: [] }; // blank-page marker
   if (bytes.length < MAGIC.length + 2 || MAGIC.some((m, i) => bytes[i] !== m)) throw new InkDecodeError("bad header");
   let raw: Uint8Array;
   try {
