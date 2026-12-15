@@ -1,6 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
+import { randomBytes } from "node:crypto";
+import { toB64 } from "../core/b64";
 import { assertCanWrite } from "../core/ownership";
-import type { AttachmentMeta, Change, Entity, InkPageRec, Owner, TextBlock, Topic } from "../core/types";
+import type { AttachmentMeta, AttachmentRef, Change, Entity, InkPageRec, Owner, PdfOverlayRec, TextBlock, Topic } from "../core/types";
 
 export type ServerDb = ReturnType<typeof openServerDb>;
 
@@ -12,6 +14,9 @@ export function openServerDb(path: string) {
     CREATE TABLE IF NOT EXISTS ink_pages (id TEXT PRIMARY KEY, topic_id TEXT, page_order INTEGER, strokes BLOB, version INTEGER, updated_at INTEGER);
     CREATE TABLE IF NOT EXISTS text_blocks (id TEXT PRIMARY KEY, topic_id TEXT, owner TEXT, content TEXT, version INTEGER, updated_at INTEGER);
     CREATE TABLE IF NOT EXISTS attachments (hash TEXT PRIMARY KEY, kind TEXT, name TEXT, size INTEGER);
+    CREATE TABLE IF NOT EXISTS pdf_overlays (id TEXT PRIMARY KEY, attachment_hash TEXT, page_no INTEGER, strokes BLOB, version INTEGER, updated_at INTEGER);
+    CREATE TABLE IF NOT EXISTS attachment_refs (id TEXT PRIMARY KEY, topic_id TEXT, hash TEXT);
+    CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, role TEXT, name TEXT, created_at INTEGER);
     -- AUTOINCREMENT so a seq is never reused, even after rows are removed
     CREATE TABLE IF NOT EXISTS change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT, entity_id TEXT);
   `);
@@ -51,6 +56,37 @@ export function openServerDb(path: string) {
     addAttachment: (a: AttachmentMeta) =>
       write("attachment", a.hash, () =>
         db.prepare("INSERT OR REPLACE INTO attachments VALUES (?, ?, ?, ?)").run(a.hash, a.kind, a.name, a.size)),
+
+    upsertOverlay: (o: PdfOverlayRec, role?: Owner) => {
+      if (role) assertCanWrite(role, { kind: "ink_page" });
+      return write("pdf_overlay", o.id, () =>
+        db.prepare("INSERT OR REPLACE INTO pdf_overlays VALUES (?, ?, ?, ?, ?, ?)").run(o.id, o.attachmentHash, o.pageNo, o.strokes, o.version, o.updatedAt));
+    },
+    upsertAttachmentRef: (r: AttachmentRef) =>
+      write("attachment_ref", r.id, () => db.prepare("INSERT OR REPLACE INTO attachment_refs VALUES (?, ?, ?)").run(r.id, r.topicId, r.hash)),
+
+    /** A device is allowed in by a token. The token decides its role, never the request body. */
+    addDevice(role: Owner, name: string): string {
+      const token = randomBytes(24).toString("hex");
+      db.prepare("INSERT INTO devices VALUES (?, ?, ?, ?)").run(token, role, name, Date.now());
+      return token;
+    },
+    roleForToken(token: string): Owner | undefined {
+      const r = db.prepare("SELECT role FROM devices WHERE token = ?").get(token) as { role: Owner } | undefined;
+      return r?.role;
+    },
+
+    /** The current record for a change, in the JSON shape sent over the wire (bytes as base64). */
+    getRecord(entity: Entity, id: string): Record<string, unknown> | null {
+      const one = (sql: string) => db.prepare(sql).get(id) as Record<string, unknown> | undefined;
+      if (entity === "topic") { const r = one("SELECT * FROM topics WHERE id = ?"); return r ? { id: r.id, title: r.title, updatedAt: r.updated_at, deleted: !!r.deleted } : null; }
+      if (entity === "ink_page") { const r = one("SELECT * FROM ink_pages WHERE id = ?"); return r ? { id: r.id, topicId: r.topic_id, order: r.page_order, strokes: toB64(new Uint8Array(r.strokes as Uint8Array)), version: r.version, updatedAt: r.updated_at } : null; }
+      if (entity === "text_block") { const r = one("SELECT * FROM text_blocks WHERE id = ?"); return r ? { id: r.id, topicId: r.topic_id, owner: r.owner, content: JSON.parse(r.content as string), version: r.version, updatedAt: r.updated_at } : null; }
+      if (entity === "pdf_overlay") { const r = one("SELECT * FROM pdf_overlays WHERE id = ?"); return r ? { id: r.id, attachmentHash: r.attachment_hash, pageNo: r.page_no, strokes: toB64(new Uint8Array(r.strokes as Uint8Array)), version: r.version, updatedAt: r.updated_at } : null; }
+      if (entity === "attachment_ref") { const r = one("SELECT * FROM attachment_refs WHERE id = ?"); return r ? { id: r.id, topicId: r.topic_id, hash: r.hash } : null; }
+      const r = one("SELECT * FROM attachments WHERE hash = ?");
+      return r ? { hash: r.hash, kind: r.kind, name: r.name, size: r.size } : null;
+    },
 
     lastSeq(): number {
       const r = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'change_log'").get() as { seq: number } | undefined;
