@@ -145,6 +145,7 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
     async getCursor(): Promise<number> { return (await db.get("meta", "cursor")) ?? 0; },
     setCursor: (n: number) => db.put("meta", n, "cursor"),
 
+    countInkPages: (topicId: string): Promise<number> => db.countFromIndex("inkPages", "byTopic", topicId),
     getInkPage: (id: string): Promise<StoredInkPage | undefined> => db.get("inkPages", id),
     async listInkPages(topicId: string): Promise<StoredInkPage[]> {
       const all: StoredInkPage[] = await db.getAllFromIndex("inkPages", "byTopic", topicId);

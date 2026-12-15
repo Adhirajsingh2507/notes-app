@@ -67,6 +67,10 @@ Tests are written before the code of each phase and must pass before the phase's
 | P6-1 | Topic list loads without decoding any ink page |
 | P6-2 | Read-only ink view renders strokes from a decoded page |
 | P6-3 | Layout setting (side by side or tabs) persists |
+| P6-4 | The server serves the built web app without a token, with correct content types |
+| P6-5 | The static file route cannot read files outside the web folder |
+| P6-6 | API routes still need a token; without a web folder nothing is served |
+| P6-7 | Sync runner never overlaps and runs once more if asked while busy |
 
 ## Phase 7: APK and backup
 | ID | Test |

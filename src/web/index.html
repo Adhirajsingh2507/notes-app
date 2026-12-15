@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Notes</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;font:15px system-ui;overflow:hidden}
+    body{display:flex;flex-direction:column}
+    header{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#111;color:#fff}
+    header b{font-size:16px}
+    #status{flex:1;font-size:12px;color:#bbb}
+    button{font:inherit;cursor:pointer}
+    header button{padding:5px 10px;border:0;border-radius:6px;background:#333;color:#fff}
+    #wrap{flex:1;min-height:0;display:flex}
+    aside{width:220px;border-right:1px solid #ddd;display:flex;flex-direction:column;min-height:0}
+    aside input{margin:8px;padding:6px;font:inherit}
+    #topics{flex:1;overflow:auto}
+    .t{padding:8px 12px;border-bottom:1px solid #eee;cursor:pointer}
+    .t.on{background:#e0ecff}
+    .t small{display:block;color:#777}
+    main{flex:1;min-width:0;display:flex;flex-direction:column}
+    #bar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:#f3f3f3}
+    #bar button{padding:4px 10px;border:1px solid #bbb;border-radius:6px;background:#fff}
+    #bar button.on{background:#3b82f6;color:#fff;border-color:#3b82f6}
+    .tabbtns{display:none;gap:6px;margin-left:12px}
+    #panels{flex:1;min-height:0;display:grid}
+    #panels section{display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid #ddd}
+    #panels h2{margin:0;padding:4px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;background:#f3f3f3}
+    .body{flex:1;min-height:0;overflow:auto}
+    #panels.side-by-side{grid-template-columns:1.4fr 1fr;grid-template-rows:1fr 1fr}
+    #panels.side-by-side [data-p=ink]{grid-row:1 / span 2}
+    #panels.tabs{grid-template-columns:1fr}
+    #panels.tabs section{display:none}
+    #panels.tabs[data-tab=ink] [data-p=ink],#panels.tabs[data-tab=text] [data-p=text],#panels.tabs[data-tab=files] [data-p=files]{display:flex}
+    #bar.tabs .tabbtns{display:flex}
+    .tb{padding:4px 10px}
+    .ProseMirror{outline:none;min-height:60px}
+    dialog{border:1px solid #888;border-radius:8px;padding:16px;width:min(420px,92vw)}
+    dialog label{display:block;margin:8px 0 2px;font-size:13px}
+    dialog input{width:100%;padding:6px;font:inherit}
+    #empty{margin:auto;color:#777}
+  </style>
+</head>
+<body>
+  <header><b>Notes</b><span id="role"></span><span id="status"></span><button id="sync">Sync now</button><button id="gear">Settings</button></header>
+  <div id="wrap">
+    <aside><input id="new" placeholder="New topic, press Enter" /><div id="topics"></div></aside>
+    <main id="main"><p id="empty">Pick a topic or create one.</p></main>
+  </div>
+  <dialog id="settings">
+    <form method="dialog">
+      <b>Sync with the laptop</b>
+      <label for="url">Laptop address</label><input id="url" placeholder="192.168.1.5:8787" />
+      <label for="tok">Device token</label><input id="tok" placeholder="from: npm run pair -- tablet" autocomplete="off" />
+      <p style="font-size:12px;color:#666">Run <code>npm run pair -- tablet</code> (or <code>laptop</code>) on the laptop to get a token.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel">Cancel</button><button id="save" value="ok">Save</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./app.ts"></script>
+</body>
+</html>

@@ -2,8 +2,8 @@ import type { Point } from "../core/ink";
 import { cullStrokes, type InkEditor } from "../core/inkEditor";
 import { strokePath } from "./draw";
 
-export const PAGE_W = 1000;
-export const PAGE_H = 1414; // A4 ratio
+import { PAGE_H, PAGE_W } from "../core/page";
+export { PAGE_H, PAGE_W };
 
 export type Tool = "pen" | "eraser";
 
@@ -16,6 +16,8 @@ export class InkCanvas {
   color: [number, number, number] = [17, 17, 17];
   width = 2.2;
   onChange: () => void = () => {};
+  /** the laptop views ink but never writes it */
+  readOnly = false;
 
   private canvas = document.createElement("canvas");
   private ctx = this.canvas.getContext("2d", { desynchronized: true })!;
@@ -104,6 +106,7 @@ export class InkCanvas {
   }
 
   private down(e: PointerEvent) {
+    if (this.readOnly) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.live = [this.toPoint(e)];
     this.liveStart = performance.now() - this.t0;
