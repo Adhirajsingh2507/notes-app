@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Topic notes</title>
+  <style>
+    body{margin:0;font:16px system-ui;display:flex;flex-direction:column;height:100vh}
+    header{padding:8px 12px;background:#222;color:#fff}
+    main{flex:1;display:flex;min-height:0}
+    section{flex:1;display:flex;flex-direction:column;border-right:1px solid #ddd;min-width:0}
+    h2{margin:0;padding:6px 12px;font-size:13px;background:#f3f3f3;text-transform:uppercase;letter-spacing:.05em}
+    .ro h2::after{content:" (read only)";color:#888}
+    .box{flex:1;overflow:auto;padding:8px 12px}
+    .ProseMirror{outline:none;min-height:100%}
+  </style>
+</head>
+<body>
+  <header id="head"></header>
+  <main>
+    <section id="s-laptop"><h2>Typed on laptop</h2><div class="box" id="e-laptop"></div></section>
+    <section id="s-tablet"><h2>Typed on tablet</h2><div class="box" id="e-tablet"></div></section>
+  </main>
+  <script type="module" src="./topic.ts"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import type { AttachmentMeta, Change, Entity, InkPageRec, TextBlock, Topic } from "../core/types";
+import { assertCanWrite } from "../core/ownership";
+import type { AttachmentMeta, Change, Entity, InkPageRec, Owner, TextBlock, Topic } from "../core/types";
 
 export type ServerDb = ReturnType<typeof openServerDb>;
 
@@ -36,12 +37,17 @@ export function openServerDb(path: string) {
     upsertTopic: (t: Topic) =>
       write("topic", t.id, () =>
         db.prepare("INSERT OR REPLACE INTO topics VALUES (?, ?, ?, ?)").run(t.id, t.title, t.updatedAt, t.deleted ? 1 : 0)),
-    upsertInkPage: (p: InkPageRec) =>
-      write("ink_page", p.id, () =>
-        db.prepare("INSERT OR REPLACE INTO ink_pages VALUES (?, ?, ?, ?, ?, ?)").run(p.id, p.topicId, p.order, p.strokes, p.version, p.updatedAt)),
-    upsertTextBlock: (b: TextBlock) =>
-      write("text_block", b.id, () =>
-        db.prepare("INSERT OR REPLACE INTO text_blocks VALUES (?, ?, ?, ?, ?, ?)").run(b.id, b.topicId, b.owner, JSON.stringify(b.content), b.version, b.updatedAt)),
+    upsertInkPage: (p: InkPageRec, role?: Owner) => {
+      if (role) assertCanWrite(role, { kind: "ink_page" });
+      return write("ink_page", p.id, () =>
+        db.prepare("INSERT OR REPLACE INTO ink_pages VALUES (?, ?, ?, ?, ?, ?)").run(p.id, p.topicId, p.order, p.strokes, p.version, p.updatedAt));
+    },
+    /** `role` is who is writing (from the pairing token). Omit it only for trusted internal writes. */
+    upsertTextBlock: (b: TextBlock, role?: Owner) => {
+      if (role) assertCanWrite(role, { kind: "text_block", owner: b.owner });
+      return write("text_block", b.id, () =>
+        db.prepare("INSERT OR REPLACE INTO text_blocks VALUES (?, ?, ?, ?, ?, ?)").run(b.id, b.topicId, b.owner, JSON.stringify(b.content), b.version, b.updatedAt));
+    },
     addAttachment: (a: AttachmentMeta) =>
       write("attachment", a.hash, () =>
         db.prepare("INSERT OR REPLACE INTO attachments VALUES (?, ?, ?, ?)").run(a.hash, a.kind, a.name, a.size)),
