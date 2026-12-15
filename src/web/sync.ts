@@ -155,7 +155,7 @@ async function run(store: ClientStore, o: SyncOpts): Promise<SyncResult> {
     const bytes = new Uint8Array(await r.arrayBuffer());
     if ((await sha256Hex(bytes)) !== p.hash) throw new Error(`download of ${p.name} is corrupt`);
     const tx = db.transaction(["attachments", "attachmentData"], "readwrite");
-    await tx.objectStore("attachments").put({ ...p, dirty: 0 });
+    await tx.objectStore("attachments").put({ ...p, dirty: 0, addedAt: Date.now() });
     await tx.objectStore("attachmentData").put(bytes, p.hash);
     await tx.done;
     pending = pending.filter((x) => x.hash !== p.hash);
