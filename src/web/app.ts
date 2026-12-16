@@ -114,8 +114,8 @@ async function openTopic(id: string) {
   const layout = getLayout(localStorage);
   $("main").innerHTML = `
     <div id="bar" class="${layout}">
-      <button data-l="side-by-side">Side by side</button><button data-l="tabs">Tabs</button>
-      <span class="tabbtns"><button data-t="ink">Handwritten</button><button data-t="text">Typed</button><button data-t="files">Files</button></span>
+      <span class="seg"><button data-l="side-by-side">Side by side</button><button data-l="tabs">Tabs</button></span>
+      <span class="tabbtns seg"><button data-t="ink">Handwritten</button><button data-t="text">Typed</button><button data-t="files">Files</button></span>
     </div>
     <div id="panels" class="${layout}" data-tab="ink">
       <section data-p="ink"><h2>Handwritten</h2><div class="body" id="m-ink"></div></section>

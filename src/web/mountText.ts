@@ -7,7 +7,7 @@ import { createTextEditor } from "./TextEditor";
 export async function mountText(host: HTMLElement, store: ClientStore, topicId: string, role: Owner, onLocalChange: () => void): Promise<Mounted> {
   await store.ensureTextBlocks(topicId);
   host.innerHTML = (["laptop", "tablet"] as Owner[])
-    .map((o) => `<h3 style="margin:8px 0 2px;font-size:12px;text-transform:uppercase;color:#666">Typed on ${o}${o === role ? "" : " (read only)"}</h3><div data-o="${o}" class="tb"></div>`)
+    .map((o) => `<h3 class="tbh">Typed on ${o}${o === role ? "" : " (read only)"}</h3><div data-o="${o}" class="tb"></div>`)
     .join("");
   const editors = {} as Record<Owner, ReturnType<typeof createTextEditor>>;
   const timers: Partial<Record<Owner, number>> = {};

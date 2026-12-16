@@ -7,19 +7,17 @@ import { loadPage } from "./inkSave";
 import type { Mounted } from "./mountInk";
 import { PdfDoc } from "./PdfDoc";
 
-const BTN = "padding:6px 10px;border:0;border-radius:6px;background:#444;color:#fff;font:inherit;cursor:pointer";
-
 /** Images and PDFs of a topic. A PDF shows one page at a time with ink on top (written on the tablet, viewed on the laptop). */
 export async function mountFiles(host: HTMLElement, store: ClientStore, topicId: string, role: Owner, onLocalChange: () => void): Promise<Mounted> {
   host.innerHTML = `
-    <div style="display:flex;flex-direction:column;height:100%;min-height:0">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px;background:#222;color:#fff">
-        <label style="${BTN}">Add image<input data-f="img" type="file" accept="image/*" hidden></label>
-        <label style="${BTN}">Add PDF<input data-f="pdf" type="file" accept="application/pdf" hidden></label>
-        <button data-a="prev" style="${BTN}">&lt;</button><span data-pg></span><button data-a="next" style="${BTN}">&gt;</button><span data-info style="font-size:12px"></span>
+    <div class="pane">
+      <div class="bar2">
+        <label>Add image<input data-f="img" type="file" accept="image/*" hidden></label>
+        <label>Add PDF<input data-f="pdf" type="file" accept="application/pdf" hidden></label>
+        <button data-a="prev">&lt;</button><span data-pg></span><button data-a="next">&gt;</button><span data-info></span>
       </div>
-      <div data-list style="padding:6px 8px;background:#f3f3f3;font-size:13px;max-height:80px;overflow:auto"></div>
-      <div data-view style="flex:1;min-height:0;position:relative"></div>
+      <div class="list" data-list></div>
+      <div class="fill" data-view></div>
     </div>`;
   const $ = (s: string) => host.querySelector(s) as HTMLElement;
   const info = (t: string) => ($("[data-info]").textContent = t);
@@ -72,7 +70,7 @@ export async function mountFiles(host: HTMLElement, store: ClientStore, topicId:
     const img = document.createElement("img");
     img.dataset.img = "1";
     img.src = imgUrl;
-    img.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#222";
+    img.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bg)";
     img.onclick = clearImage;
     $("[data-view]").appendChild(img);
   };
@@ -83,7 +81,6 @@ export async function mountFiles(host: HTMLElement, store: ClientStore, topicId:
     for (const a of await store.listTopicAttachments(topicId)) {
       const link = document.createElement("a");
       link.textContent = `${a.kind}: ${a.name} (${(a.size / 1024).toFixed(0)} KB)`;
-      link.style.cssText = "margin-right:12px;color:#1d4ed8;cursor:pointer";
       link.onclick = () => void (a.kind === "pdf" ? openPdf(a) : openImage(a));
       el.appendChild(link);
     }
