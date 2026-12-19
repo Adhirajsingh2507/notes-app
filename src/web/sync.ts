@@ -99,6 +99,10 @@ async function run(store: ClientStore, o: SyncOpts): Promise<SyncResult> {
   for (const b of await dirty("textBlocks")) {
     await putJson(`/text/${seg(b.id)}`, { id: b.id, topicId: b.topicId, owner: b.owner, content: b.content, version: b.version, updatedAt: b.updatedAt });
     await markClean("textBlocks", b.id, (c) => c.version === b.version);
+    // edited again while it was being pushed: that edit starts from what the laptop has now
+    const md = (b.content as { md?: string }).md;
+    const cur = await db.get("textBlocks", b.id);
+    if (md !== undefined && cur?.dirty) await db.put("textBlocks", { ...cur, content: { ...cur.content, base: md } });
     pushed++;
   }
   for (const r of await dirty("attachmentRefs")) {
@@ -183,7 +187,7 @@ async function applyRemote(store: ClientStore, c: Wire): Promise<Pending | null>
       if (await newer("inkPages", r.id, (l) => l.version < r.version)) await db.put("inkPages", { ...r, strokes: fromB64(r.strokes), dirty: 0 });
       break;
     case "text_block":
-      if (await newer("textBlocks", r.id, (l) => l.version < r.version)) await db.put("textBlocks", { ...r, dirty: 0 });
+      if (await newer("textBlocks", r.id, (l) => l.version < r.version && !(l.dirty && l.content?.md !== undefined))) await db.put("textBlocks", { ...r, dirty: 0 });
       break;
     case "pdf_overlay":
       if (await newer("pdfOverlays", r.id, (l) => l.version < r.version)) await db.put("pdfOverlays", { ...r, strokes: fromB64(r.strokes), dirty: 0 });

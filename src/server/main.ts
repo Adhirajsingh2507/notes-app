@@ -42,7 +42,7 @@ if (cmd === "backup") {
   const port = Number(process.env.PORT ?? 8787);
   // 0.0.0.0 so the tablet can reach it over Wi-Fi. Every route still needs a device token.
   const webDir = process.env.WEB_DIR ?? (existsSync("dist/index.html") ? "dist" : undefined);
-  createApp({ db, dir, webDir }).listen(port, "0.0.0.0", () => {
+  createApp({ db, dir, webDir, vaultDir: process.env.VAULT_DIR }).listen(port, "0.0.0.0", () => {
     const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i!.address);
     console.log(`sync server on port ${port}, data in ${dir}${webDir ? `, web app from ${webDir}` : " (no web app: run npm run build first)"}`);
     for (const ip of ips) console.log(`  http://${ip}:${port}`);

@@ -6,6 +6,7 @@ import { fromB64 } from "../core/b64";
 import { assertCanWrite, OwnershipError } from "../core/ownership";
 import type { Entity, Folder, Owner } from "../core/types";
 import type { ServerDb } from "./db";
+import { openVault } from "./vault";
 
 class HttpError extends Error {
   constructor(public status: number, msg: string, public extra: object = {}) { super(msg); }
@@ -19,11 +20,14 @@ const HASH = /^[0-9a-f]{64}$/;
  * With `webDir` it also serves the built web app (no token needed, it holds no data).
  * `dir` holds `att/` (finished files, named by hash) and `partial/` (uploads in progress).
  */
-export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webDir?: string }): Server {
+export function createApp({ db, dir, webDir, vaultDir }: { db: ServerDb; dir: string; webDir?: string; vaultDir?: string }): Server {
   const attDir = join(dir, "att");
   const partialDir = join(dir, "partial");
   mkdirSync(attDir, { recursive: true });
   mkdirSync(partialDir, { recursive: true });
+  const vault = vaultDir ? openVault(vaultDir, db, attDir) : undefined;
+  /** A problem in the vault must never stop handwriting from syncing. */
+  const scanVault = () => { try { vault?.scan(); } catch (e) { console.error("vault:", e); } };
 
   const JSON_KINDS = { topic: "topic", ink: "ink_page", text: "text_block", overlay: "pdf_overlay", attref: "attachment_ref" } as const;
   const isJsonKind = (k: string): k is keyof typeof JSON_KINDS => k in JSON_KINDS;
@@ -47,6 +51,7 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
     const url = new URL(req.url ?? "/", "http://x");
     const seg = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const [kind, id, sub] = seg;
+    scanVault(); // pick up what Obsidian changed before answering
 
     if (req.method === "GET" && kind === "hello") return send(res, 200, { epoch: db.getEpoch() });
     if (req.method === "GET" && kind === "changes") return changes(res, url);
@@ -80,6 +85,9 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
     if (kind === "text") assertCanWrite(role, { kind: "text_block", owner: b.owner });
     if (kind === "ink" || kind === "overlay") assertCanWrite(role, { kind: "ink_page" });
 
+    if (vault && kind === "text" && b.owner === "laptop" && typeof b.content?.md === "string")
+      return send(res, 200, vault.saveText(str(b.topicId), b.content.md, typeof b.content.base === "string" ? b.content.base : "", num(b.version)));
+
     // an older or repeated push (after a lost reply) changes nothing
     const stale =
       kind === "attref" ? !!have
@@ -93,6 +101,7 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
     else if (kind === "text") seq = db.upsertTextBlock({ id, topicId: str(b.topicId), owner: b.owner, content: b.content, version: num(b.version), updatedAt: num(b.updatedAt) }, role);
     else if (kind === "overlay") seq = db.upsertOverlay({ id, attachmentHash: str(b.attachmentHash), pageNo: num(b.pageNo), strokes: fromB64(str(b.strokes)), version: num(b.version), updatedAt: num(b.updatedAt) }, role);
     else seq = db.upsertAttachmentRef({ id, topicId: str(b.topicId), hash: str(b.hash) });
+    if (kind === "topic") vault?.writeTopic(id);
     send(res, 200, { seq });
   }
 
