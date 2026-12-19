@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, resolve, sep } from "node:path";
 import { fromB64 } from "../core/b64";
 import { assertCanWrite, OwnershipError } from "../core/ownership";
-import type { Entity, Owner } from "../core/types";
+import type { Entity, Folder, Owner } from "../core/types";
 import type { ServerDb } from "./db";
 
 class HttpError extends Error {
@@ -88,7 +88,7 @@ export function createApp({ db, dir, webDir }: { db: ServerDb; dir: string; webD
     if (stale) return send(res, 200, { seq: 0, stale: true });
 
     let seq: number;
-    if (kind === "topic") seq = db.upsertTopic({ id, title: str(b.title), updatedAt: num(b.updatedAt), deleted: !!b.deleted });
+    if (kind === "topic") seq = db.upsertTopic({ id, title: str(b.title), updatedAt: num(b.updatedAt), deleted: !!b.deleted, folder: b.folder === "inbox" || b.folder === "main" ? b.folder : (have as { folder?: Folder } | null)?.folder });
     else if (kind === "ink") seq = db.upsertInkPage({ id, topicId: str(b.topicId), order: num(b.order), strokes: fromB64(str(b.strokes)), version: num(b.version), updatedAt: num(b.updatedAt) }, role);
     else if (kind === "text") seq = db.upsertTextBlock({ id, topicId: str(b.topicId), owner: b.owner, content: b.content, version: num(b.version), updatedAt: num(b.updatedAt) }, role);
     else if (kind === "overlay") seq = db.upsertOverlay({ id, attachmentHash: str(b.attachmentHash), pageNo: num(b.pageNo), strokes: fromB64(str(b.strokes)), version: num(b.version), updatedAt: num(b.updatedAt) }, role);

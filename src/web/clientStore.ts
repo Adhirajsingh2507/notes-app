@@ -2,7 +2,7 @@ import { openDB, type IDBPDatabase } from "idb";
 import { appendLog, type SyncLogEntry } from "./syncLog";
 import { sha256Hex } from "../core/hash";
 import { assertCanWrite } from "../core/ownership";
-import { newId, type AttachmentMeta, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
+import { newId, type AttachmentMeta, type Folder, type InkPageRec, type Owner, type TextBlock, type Topic } from "../core/types";
 
 /** `dirty` = 1 means changed locally and not yet pushed. Sync (phase 5) clears it. */
 export type StoredTopic = Topic & { dirty: 0 | 1 };
@@ -62,6 +62,10 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
       const next = { ...t, title, updatedAt: now(), dirty: 1 as const };
       await db.put("topics", next);
       return next;
+    },
+    async moveTopic(id: string, folder: Folder): Promise<void> {
+      const t: StoredTopic | undefined = await db.get("topics", id);
+      if (t && !t.deleted && (t.folder ?? "main") !== folder) await db.put("topics", { ...t, folder, updatedAt: now(), dirty: 1 });
     },
     /** Soft delete, so the deletion can be pushed to the laptop. */
     async deleteTopic(id: string): Promise<void> {

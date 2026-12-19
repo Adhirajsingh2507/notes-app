@@ -1,6 +1,8 @@
 export type Owner = "laptop" | "tablet";
 
-export type Topic = { id: string; title: string; updatedAt: number; deleted: boolean };
+/** A topic with no folder is in "main". */
+export type Folder = "inbox" | "main";
+export type Topic = { id: string; title: string; updatedAt: number; deleted: boolean; folder?: Folder };
 export type InkPageRec = { id: string; topicId: string; order: number; strokes: Uint8Array; version: number; updatedAt: number };
 export type TextBlock = { id: string; topicId: string; owner: Owner; content: unknown; version: number; updatedAt: number };
 export type AttachmentMeta = { hash: string; kind: "image" | "pdf"; name: string; size: number };

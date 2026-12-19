@@ -22,6 +22,9 @@
     aside input{margin:12px;padding:9px 12px;font:inherit;border:0;border-radius:10px;background:var(--bg);outline:none}
     aside input:focus{box-shadow:0 0 0 2px var(--acc)}
     #topics{flex:1;overflow:auto;padding:0 8px 8px}
+    .folder{padding-bottom:12px;border-radius:12px;border:1px dashed transparent}
+    .folder.over{border-color:var(--acc)}
+    .folder h4{margin:8px 14px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
     .t{padding:12px 14px;margin-bottom:2px;border-radius:12px;cursor:pointer;font-weight:600;border-left:3px solid transparent}
     .t:hover{background:var(--bg)}
     .t.on{background:var(--accbg);color:var(--acc);border-left-color:var(--acc)}
@@ -36,7 +39,7 @@
     #bar.tabs .tabbtns{display:inline-flex}
     #panels{flex:1;min-height:0;display:grid;gap:12px}
     #panels section{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--card);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
-    #panels h2{margin:0;padding:10px 16px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+    #panels section>h2{margin:0;padding:10px 16px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
     .body{flex:1;min-height:0;overflow:auto;position:relative}
     #panels.side-by-side{grid-template-columns:1.4fr 1fr;grid-template-rows:1fr 1fr}
     #panels.side-by-side [data-p=ink]{grid-row:1 / span 2}

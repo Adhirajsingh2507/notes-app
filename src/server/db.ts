@@ -21,6 +21,8 @@ export function openServerDb(path: string) {
     -- AUTOINCREMENT so a seq is never reused, even after rows are removed
     CREATE TABLE IF NOT EXISTS change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT, entity_id TEXT);
   `);
+  // databases made before folders existed
+  if (!db.prepare("PRAGMA table_info(topics)").all().some((c) => c.name === "folder")) db.exec("ALTER TABLE topics ADD COLUMN folder TEXT NOT NULL DEFAULT 'main'");
 
   const setEpoch = () => {
     const e = randomBytes(8).toString("hex");
@@ -48,7 +50,7 @@ export function openServerDb(path: string) {
 
     upsertTopic: (t: Topic) =>
       write("topic", t.id, () =>
-        db.prepare("INSERT OR REPLACE INTO topics VALUES (?, ?, ?, ?)").run(t.id, t.title, t.updatedAt, t.deleted ? 1 : 0)),
+        db.prepare("INSERT OR REPLACE INTO topics VALUES (?, ?, ?, ?, ?)").run(t.id, t.title, t.updatedAt, t.deleted ? 1 : 0, t.folder ?? "main")),
     upsertInkPage: (p: InkPageRec, role?: Owner) => {
       if (role) assertCanWrite(role, { kind: "ink_page" });
       return write("ink_page", p.id, () =>
@@ -86,7 +88,7 @@ export function openServerDb(path: string) {
     /** The current record for a change, in the JSON shape sent over the wire (bytes as base64). */
     getRecord(entity: Entity, id: string): Record<string, unknown> | null {
       const one = (sql: string) => db.prepare(sql).get(id) as Record<string, unknown> | undefined;
-      if (entity === "topic") { const r = one("SELECT * FROM topics WHERE id = ?"); return r ? { id: r.id, title: r.title, updatedAt: r.updated_at, deleted: !!r.deleted } : null; }
+      if (entity === "topic") { const r = one("SELECT * FROM topics WHERE id = ?"); return r ? { id: r.id, title: r.title, updatedAt: r.updated_at, deleted: !!r.deleted, folder: r.folder } : null; }
       if (entity === "ink_page") { const r = one("SELECT * FROM ink_pages WHERE id = ?"); return r ? { id: r.id, topicId: r.topic_id, order: r.page_order, strokes: toB64(new Uint8Array(r.strokes as Uint8Array)), version: r.version, updatedAt: r.updated_at } : null; }
       if (entity === "text_block") { const r = one("SELECT * FROM text_blocks WHERE id = ?"); return r ? { id: r.id, topicId: r.topic_id, owner: r.owner, content: JSON.parse(r.content as string), version: r.version, updatedAt: r.updated_at } : null; }
       if (entity === "pdf_overlay") { const r = one("SELECT * FROM pdf_overlays WHERE id = ?"); return r ? { id: r.id, attachmentHash: r.attachment_hash, pageNo: r.page_no, strokes: toB64(new Uint8Array(r.strokes as Uint8Array)), version: r.version, updatedAt: r.updated_at } : null; }

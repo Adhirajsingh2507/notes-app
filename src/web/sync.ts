@@ -80,7 +80,7 @@ async function run(store: ClientStore, o: SyncOpts): Promise<SyncResult> {
 
   // 1. topics are tiny, so they go first
   for (const t of await dirty("topics")) {
-    await putJson(`/topic/${seg(t.id)}`, { id: t.id, title: t.title, updatedAt: t.updatedAt, deleted: t.deleted });
+    await putJson(`/topic/${seg(t.id)}`, { id: t.id, title: t.title, updatedAt: t.updatedAt, deleted: t.deleted, folder: t.folder });
     await markClean("topics", t.id, (c) => c.updatedAt === t.updatedAt);
     pushed++;
   }

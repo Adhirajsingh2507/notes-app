@@ -1,3 +1,4 @@
+import type { Folder } from "../core/types";
 import { openClientStore } from "./clientStore";
 import { mountFiles } from "./mountFiles";
 import { mountInk, type Mounted } from "./mountInk";
@@ -86,14 +87,35 @@ $("save").onclick = () => {
 // ---- topics
 async function renderTopics() {
   const el = $("topics");
+  const topics = await topicSummaries(store);
   el.textContent = "";
-  for (const t of await topicSummaries(store)) {
+  const sections = {} as Record<Folder, HTMLElement>;
+  for (const [folder, label] of [["inbox", "Inbox"], ["main", "Main"]] as const) {
+    const s = (sections[folder] = document.createElement("div"));
+    s.className = "folder";
+    s.innerHTML = `<h4>${label}</h4>`;
+    s.ondragover = (e) => { e.preventDefault(); s.classList.add("over"); };
+    s.ondragleave = (e) => { if (!s.contains(e.relatedTarget as Node | null)) s.classList.remove("over"); };
+    s.ondrop = async (e) => {
+      e.preventDefault();
+      s.classList.remove("over");
+      const id = e.dataTransfer?.getData("text/plain");
+      if (!id) return;
+      await store.moveTopic(id, folder);
+      onLocalChange();
+      await renderTopics();
+    };
+    el.appendChild(s);
+  }
+  for (const t of topics) {
     const d = document.createElement("div");
     d.className = "t" + (t.id === topicId ? " on" : "");
     d.innerHTML = `<span></span><small>${t.pageCount} handwritten page${t.pageCount === 1 ? "" : "s"}</small>`;
     d.firstElementChild!.textContent = t.title;
     d.onclick = () => void openTopic(t.id);
-    el.appendChild(d);
+    d.draggable = true;
+    d.ondragstart = (e) => e.dataTransfer?.setData("text/plain", t.id);
+    sections[t.folder].appendChild(d);
   }
 }
 ($("new") as HTMLInputElement).onkeydown = async (e) => {
