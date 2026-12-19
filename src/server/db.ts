@@ -1,10 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { toB64 } from "../core/b64";
 import { assertCanWrite } from "../core/ownership";
 import type { AttachmentMeta, AttachmentRef, Change, Entity, InkPageRec, Owner, PdfOverlayRec, TextBlock, Topic } from "../core/types";
 
 export type ServerDb = ReturnType<typeof openServerDb>;
+export type Device = { id: string; role: Owner; name: string; createdAt: number; lastSeen: number | null };
+
+/** Only the hash is stored, so a copy of the database or of a backup holds no usable token. */
+const hashToken = (token: string) => "sha256:" + createHash("sha256").update(token).digest("hex");
+const HASH_AT = "sha256:".length;
 
 export function openServerDb(path: string) {
   const db = new DatabaseSync(path);
@@ -23,6 +28,11 @@ export function openServerDb(path: string) {
   `);
   // databases made before folders existed
   if (!db.prepare("PRAGMA table_info(topics)").all().some((c) => c.name === "folder")) db.exec("ALTER TABLE topics ADD COLUMN folder TEXT NOT NULL DEFAULT 'main'");
+
+  // databases made before tokens were hashed: hash them in place, so paired devices stay paired
+  if (!db.prepare("PRAGMA table_info(devices)").all().some((c) => c.name === "last_seen")) db.exec("ALTER TABLE devices ADD COLUMN last_seen INTEGER");
+  for (const r of db.prepare("SELECT token FROM devices WHERE token NOT LIKE 'sha256:%'").all() as { token: string }[])
+    db.prepare("UPDATE devices SET token = ? WHERE token = ?").run(hashToken(r.token), r.token);
 
   const setEpoch = () => {
     const e = randomBytes(8).toString("hex");
@@ -77,12 +87,23 @@ export function openServerDb(path: string) {
     /** A device is allowed in by a token. The token decides its role, never the request body. */
     addDevice(role: Owner, name: string): string {
       const token = randomBytes(24).toString("hex");
-      db.prepare("INSERT INTO devices VALUES (?, ?, ?, ?)").run(token, role, name, Date.now());
+      db.prepare("INSERT INTO devices (token, role, name, created_at) VALUES (?, ?, ?, ?)").run(hashToken(token), role, name, Date.now());
       return token;
     },
     roleForToken(token: string): Owner | undefined {
-      const r = db.prepare("SELECT role FROM devices WHERE token = ?").get(token) as { role: Owner } | undefined;
+      const h = hashToken(token);
+      const r = db.prepare("SELECT role, last_seen FROM devices WHERE token = ?").get(h) as { role: Owner; last_seen: number | null } | undefined;
+      if (r && Date.now() - (r.last_seen ?? 0) > 60_000) db.prepare("UPDATE devices SET last_seen = ? WHERE token = ?").run(Date.now(), h);
       return r?.role;
+    },
+    listDevices(): Device[] {
+      return (db.prepare("SELECT * FROM devices ORDER BY created_at").all() as { token: string; role: Owner; name: string; created_at: number; last_seen: number | null }[])
+        .map((r) => ({ id: r.token.slice(HASH_AT, HASH_AT + 8), role: r.role, name: r.name, createdAt: r.created_at, lastSeen: r.last_seen }));
+    },
+    /** Takes effect on the device's next request, without restarting the server. */
+    revokeDevice(id: string): boolean {
+      if (!/^[0-9a-f]{8}$/.test(id)) return false;
+      return Number(db.prepare("DELETE FROM devices WHERE substr(token, ?, 8) = ?").run(HASH_AT + 1, id).changes) > 0;
     },
 
     /** The current record for a change, in the JSON shape sent over the wire (bytes as base64). */

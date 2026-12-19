@@ -2,7 +2,7 @@
 
 Dictations are saved to SPOOL first and removed only once the note is on the server.
 """
-import hashlib, html, json, os, subprocess, tempfile, threading, time, urllib.parse, urllib.request
+import hashlib, html, json, os, ssl, subprocess, tempfile, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 
 HOME = Path(os.environ.get("NOTE_HOME", Path.home() / ".local/share/dictation-notes"))
@@ -87,7 +87,9 @@ def pdf(note):
 def api(method, path, body=None):
     headers = {"Authorization": "Bearer " + (HOME / "token").read_text().strip()}
     req = urllib.request.Request(SERVER + path, data=body, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=30) as r:
+    ca = os.environ.get("NOTE_CA")  # the laptop's own certificate authority, when the server uses HTTPS
+    ctx = ssl.create_default_context(cafile=ca) if ca else None
+    with urllib.request.urlopen(req, timeout=30, context=ctx) as r:
         return r.read()
 
 
