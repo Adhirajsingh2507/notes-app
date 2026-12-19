@@ -1,8 +1,8 @@
 <div align="center">
 
-# notes-app
+# NIBORA
 
-**Speak a thought. Get a structured note.**
+**Every thought leaves a mark.**
 
 Dictate with [OpenWhispr](https://github.com/OpenWhispr/openwhispr), let Claude organise it, and read it on your laptop, in [Obsidian](https://obsidian.md) and on your tablet.
 
