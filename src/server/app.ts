@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { extname, join, resolve, sep } from "node:path";
 import { fromB64 } from "../core/b64";
 import { assertCanWrite, OwnershipError } from "../core/ownership";
@@ -20,7 +21,9 @@ const HASH = /^[0-9a-f]{64}$/;
  * With `webDir` it also serves the built web app (no token needed, it holds no data).
  * `dir` holds `att/` (finished files, named by hash) and `partial/` (uploads in progress).
  */
-export function createApp({ db, dir, webDir, vaultDir }: { db: ServerDb; dir: string; webDir?: string; vaultDir?: string }): Server {
+export function createApp({ db, dir, webDir, vaultDir, tls }: {
+  db: ServerDb; dir: string; webDir?: string; vaultDir?: string; tls?: { cert: Buffer; key: Buffer };
+}): Server {
   const attDir = join(dir, "att");
   const partialDir = join(dir, "partial");
   mkdirSync(attDir, { recursive: true });
@@ -32,14 +35,15 @@ export function createApp({ db, dir, webDir, vaultDir }: { db: ServerDb; dir: st
   const JSON_KINDS = { topic: "topic", ink: "ink_page", text: "text_block", overlay: "pdf_overlay", attref: "attachment_ref" } as const;
   const isJsonKind = (k: string): k is keyof typeof JSON_KINDS => k in JSON_KINDS;
 
-  return createServer((req, res) => {
+  const onRequest = (req: IncomingMessage, res: ServerResponse) => {
     handle(req, res).catch((e) => {
       if (e instanceof OwnershipError) return send(res, 403, { error: e.message });
       if (e instanceof HttpError) return send(res, e.status, { error: e.message, ...e.extra });
       console.error(e);
       send(res, 500, { error: "server error" });
     });
-  });
+  };
+  return tls ? createHttpsServer(tls, onRequest) : createServer(onRequest);
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "OPTIONS") return send(res, 204, undefined);

@@ -116,6 +116,8 @@ npm run android -- 192.168.1.20     # your laptop's address on the Wi-Fi
 2. Run `npm run pair -- tablet` on the laptop.
 3. On the tablet, open **Settings** and enter `http://<laptop-ip>:8787` and the token.
 
+Tablet handwriting has not yet been validated on real hardware; see [docs/DEVICE.md](docs/DEVICE.md).
+
 > [!NOTE]
 > Android blocks plain HTTP, so each build allows it **only** for the address you give. Reserve a fixed address for your laptop in your router, or rebuild when it changes.
 
@@ -148,7 +150,33 @@ After a restore, each device re-sends whatever the backup was missing. Schedule 
 
 Notes are stored on your own devices. **Dictation is not fully local:** the text of every dictation is sent to Anthropic through the Claude CLI and counts against your usage. OpenWhispr may also send audio to a cloud service, depending on its settings. Do not dictate passwords or other secrets.
 
-The notes server listens on your local network and requires a device token for every data request. Traffic is plain HTTP, so use it only on a network you trust, and never expose the port to the internet. The dictation bridge listens on `127.0.0.1` only, but has no token, so any program on your computer can use it.
+The notes server listens on your local network and requires a device token for every data request. It stores only a hash of each token. Never expose the port to the internet.
+
+### Devices
+
+```bash
+npm run devices            # list paired devices and when each was last used
+npm run revoke -- <id>     # remove access, effective immediately
+```
+
+To replace a token, revoke the device and pair it again. Set `DATA_DIR` the same way as for the server.
+
+### HTTPS
+
+Plain HTTP lets anyone on the same network read your token and notes. To encrypt:
+
+```bash
+npm run cert -- 192.168.1.20                                  # your laptop's address
+npm run start                                                 # restarts with HTTPS
+npm run android -- 192.168.1.20 --ca data/tls/ca.pem          # rebuild and reinstall the tablet app
+```
+
+- On the tablet, change the address in **Settings** to `https://...`. Sync first, so nothing is waiting.
+- In the laptop browser, import `data/tls/ca.pem` as a trusted authority, then open the `https://` address and enter your token again.
+- For the dictation bridge, set `NOTE_SERVER=https://127.0.0.1:8787` and `NOTE_CA=/path/to/data/tls/ca.pem`.
+- Run `npm run cert` again if the address changes, or after 825 days, then rebuild the app.
+
+The dictation bridge listens on `127.0.0.1` only, but has no token, so any program on your computer can use it.
 
 ## Development
 
