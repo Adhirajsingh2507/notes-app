@@ -107,6 +107,9 @@ export async function openClientStore(opts: { name?: string; now?: () => number;
       if (opts.role) assertCanWrite(opts.role, { kind: "text_block", owner });
       const id = textBlockId(topicId, owner);
       const prev: StoredTextBlock | undefined = await db.get("textBlocks", id);
+      // Markdown blocks carry `base`, the text the edit started from. Until it is pushed, that stays the laptop's text.
+      const md = content as { md?: string; base?: string };
+      if (typeof md?.md === "string" && prev?.dirty) content = { md: md.md, base: (prev.content as { base?: string }).base };
       const b: StoredTextBlock = { id, topicId, owner, content, version: (prev?.version ?? 0) + 1, updatedAt: now(), dirty: 1 };
       await db.put("textBlocks", b);
       return b;
