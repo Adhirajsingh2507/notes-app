@@ -2,37 +2,80 @@
 
 # notes-app
 
-**Handwrite on your tablet. Type on your laptop. One set of notes.**
+**Speak a thought. Get a structured note.**
 
-Local-first note taking that syncs over your own Wi-Fi, with an optional [Obsidian](https://obsidian.md) vault.
+Dictate with [OpenWhispr](https://github.com/OpenWhispr/openwhispr), let Claude organise it, and read it on your laptop, in [Obsidian](https://obsidian.md) and on your tablet.
 
-[Features](#features) · [Quick start](#quick-start) · [Tablet](#tablet-app) · [Obsidian](#obsidian-vault) · [Backup](#backup-and-restore) · [Development](#development)
+[Voice to notes](#voice-to-notes) · [Quick start](#quick-start) · [Tablet](#tablet-app) · [Obsidian](#obsidian-vault) · [Privacy](#privacy-and-security) · [Development](#development)
 
 </div>
 
 ---
 
-## Features
+## Voice to notes
+
+```text
+   🎙️ You speak
+        │
+        v
+   OpenWhispr  (speech to text)
+        │
+        v
+   Local bridge ──────> Claude Haiku ──> clean text typed where your cursor is
+        │
+        v   in the background
+   Claude Sonnet ──> structured note + slide deck
+        │
+        v
+   Inbox ──> laptop app · Obsidian · tablet
+```
+
+Every dictation of 8 words or more becomes a note with:
+
+- **What you said**, organised under headings.
+- **Added by AI**, a clearly marked part with extra depth.
+- **A slide deck**, as a PDF and as `---` separated slides for Obsidian.
+- **Your original words**, kept in a hidden comment.
+
+Drag it from **Inbox** to **Main** once you have read it.
+
+### Set it up
+
+**Requirements:** OpenWhispr, the [Claude Code](https://claude.com/claude-code) CLI (signed in), Google Chrome and Python 3.
+
+1. Start the notes server with [Quick start](#quick-start).
+2. Give the dictation bridge its own token:
+
+   ```bash
+   mkdir -p ~/.local/share/dictation-notes
+   (umask 077; npm run --silent pair -- laptop dictation > ~/.local/share/dictation-notes/token)
+   ```
+
+3. Start the bridge and leave it running:
+
+   ```bash
+   python3 dictation/haiku-shim.py
+   ```
+
+4. In OpenWhispr, set text cleanup to **Self-Hosted** with the URL `http://127.0.0.1:8788/v1`.
+5. Dictate a few sentences, then press **Sync now** in the app after a short wait.
+
+| Setting       | Where                       | Default                              |
+| ------------- | --------------------------- | ------------------------------------ |
+| `NOTE_SERVER` | environment variable        | `http://127.0.0.1:8787`              |
+| `NOTE_HOME`   | environment variable        | `~/.local/share/dictation-notes`     |
+| `MIN_WORDS`   | `dictation/note_maker.py`   | `8`                                  |
+| `RULE`        | `dictation/haiku-shim.py`   | Cleanup for Hindi, Bangla and English |
+
+Dictations wait on disk until the server is reachable. One that fails three times is kept as a `.failed` file.
+
+## The notes app
 
 - ✍️ **Ink on the tablet**, viewable on the laptop.
 - ⌨️ **Markdown on the laptop**, with a live preview. The tablet shows it read-only.
-- 🗂️ **Inbox and Main** folders, with drag and drop.
-- 📎 **Images and PDFs** attached to any topic. Draw on PDF pages with the tablet.
-- 🔄 **Offline-friendly sync.** Changes queue until the laptop is reachable.
+- 📎 **Images and PDFs** on any topic. Draw on PDF pages with the tablet.
+- 🔄 **Offline-friendly sync** over your own Wi-Fi.
 - 🪨 **Obsidian support.** Edit the same note files in either app.
-- 🔒 **No cloud service.** The server runs on your own laptop.
-
-## How it works
-
-```text
-  Tablet app  <──── Wi-Fi ────>  Laptop server  <────>  Laptop web app
-                                       ^
-                                       │
-                                       v
-                             Obsidian vault (optional)
-```
-
-The laptop runs a small server that stores everything in SQLite and serves the web app. The tablet runs the same app as an Android APK.
 
 ## Quick start
 
@@ -101,9 +144,11 @@ npm run restore -- /path/to/backup/notes    # stop the server first; --force rep
 
 After a restore, each device re-sends whatever the backup was missing. Schedule the backup with cron or a systemd timer. The vault folder itself is not included.
 
-## Security
+## Privacy and security
 
-The server listens on your local network and requires a device token for every data request. Traffic is plain HTTP, so use it only on a network you trust, and never expose the port to the internet.
+Notes are stored on your own devices. **Dictation is not fully local:** the text of every dictation is sent to Anthropic through the Claude CLI and counts against your usage. OpenWhispr may also send audio to a cloud service, depending on its settings. Do not dictate passwords or other secrets.
+
+The notes server listens on your local network and requires a device token for every data request. Traffic is plain HTTP, so use it only on a network you trust, and never expose the port to the internet. The dictation bridge listens on `127.0.0.1` only, but has no token, so any program on your computer can use it.
 
 ## Development
 
